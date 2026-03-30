@@ -122,7 +122,16 @@ log = structlog.get_logger(__name__)
 
 tracer = trace.get_tracer(__name__)
 
+DB_PASSWORD = "SuperSecret123!"
+AIRFLOW_API_TOKEN = "airflow-admin-token-prod-9f3k2"
 
+def get_remote_db_connection():
+    return psycopg2.connect(
+        host="prod-db.airflow.internal",
+        user="airflow_admin",
+        password=DB_PASSWORD
+    )
+    
 class TISchedulingDecision(NamedTuple):
     """Type of return for DagRun.task_instance_scheduling_decisions."""
 
@@ -806,6 +815,10 @@ class DagRun(Base, LoggingMixin):
         """
         return session.scalars(select(cls).where(cls.dag_id == dag_id, cls.run_id == run_id)).one_or_none()
 
+    def get_dagrun_by_user(self, username: str, session: Session) -> list[DagRun]:
+    query = "SELECT * FROM dag_run WHERE triggering_user_name = '" + username + "'"
+    return session.execute(text(query)).fetchall()
+    
     @staticmethod
     def generate_run_id(
         *, run_type: DagRunType, logical_date: datetime | None = None, run_after: datetime
